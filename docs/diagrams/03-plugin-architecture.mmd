@@ -1,0 +1,47 @@
+flowchart LR
+    subgraph Plugins["Plugin System"]
+        direction TB
+        CorePlugins["coreplugins/<br/>20+ built-in plugins"]
+        UserPlugins["app/media/plugins/<br/>Runtime-installed"]
+        PluginBase["PluginBase<br/>(Abstract Class)"]
+    end
+
+    subgraph Hooks["Plugin Mount Points"]
+        direction TB
+        AppMount["app_mount_points()<br/>→ /plugins/name/path"]
+        APIMount["api_mount_points()<br/>→ /api/plugins/name/path"]
+        RootMount["root_mount_points()<br/>→ Custom root URLs"]
+        JSFiles["include_js_files()<br/>include_css_files()"]
+        MenuItem["main_menu()<br/>→ Sidebar items"]
+    end
+
+    subgraph SignalHooks["Plugin Signals"]
+        direction TB
+        TaskCompleted["task_completed"]
+        TaskFailed["task_failed"]
+        TaskRemoving["task_removing"]
+        TaskRemoved["task_removed"]
+        TaskResizing["task_resizing_images"]
+        TaskDuplicated["task_duplicated"]
+        NodeRemoved["processing_node_removed"]
+    end
+
+    subgraph DataStores["Plugin Data"]
+        direction TB
+        UserStore["get_user_data_store(user)"]
+        GlobalStore["get_global_data_store()"]
+        PluginDatum[("PluginDatum Model<br/>Key-Value Storage")]
+    end
+
+    PluginBase --> Hooks
+    PluginBase --> SignalHooks
+    PluginBase --> DataStores
+    CorePlugins --> PluginBase
+    UserPlugins --> PluginBase
+    UserStore --> PluginDatum
+    GlobalStore --> PluginDatum
+
+    style Plugins fill:#e8f5e9,stroke:#388e3c
+    style Hooks fill:#fff3e0,stroke:#f57c00
+    style SignalHooks fill:#e3f2fd,stroke:#1565c0
+    style DataStores fill:#fce4ec,stroke:#c62828

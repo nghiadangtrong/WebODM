@@ -1,0 +1,61 @@
+graph TB
+    subgraph Browser["🌐 Browser (React Frontend)"]
+        direction TB
+        MainApp["main.jsx<br/>Login / Welcome"]
+        Dashboard["Dashboard.jsx<br/>Project & Task Manager"]
+        MapView["MapView.jsx<br/>Leaflet Map Viewer"]
+        ModelView["ModelView.jsx<br/>Potree 3D Viewer"]
+    end
+
+    subgraph DockerStack["🐳 Docker Compose Stack"]
+        subgraph WebApp["webapp (Django + Gunicorn :8000)"]
+            direction TB
+            DjangoViews["Django Views<br/>(app/views/)"]
+            RESTAPI["REST API<br/>(app/api/)"]
+            PluginSystem["Plugin System<br/>(app/plugins/)"]
+            Models["Django Models<br/>(app/models/)"]
+            Signals["Plugin Signals"]
+        end
+
+        subgraph Worker["worker (Celery)"]
+            direction TB
+            CeleryBeat["Celery Beat<br/>(Periodic Tasks)"]
+            ProcessTask["process_task()<br/>Main Worker"]
+            ExportTasks["export_raster()<br/>export_pointcloud()"]
+            CleanupTasks["cleanup_tasks()<br/>cleanup_projects()<br/>check_quotas()"]
+        end
+
+        DB[("PostgreSQL<br/>+ PostGIS")]
+        Redis[("Redis<br/>Broker + Cache")]
+    end
+
+    subgraph External["⚙️ Processing"]
+        NodeODM["NodeODM Server<br/>(OpenDroneMap Engine)"]
+        PyODM["PyODM Client<br/>(REST API)"]
+    end
+
+    subgraph Storage["💾 Storage"]
+        Media["app/media/<br/>project/PID/task/TID/"]
+        Assets["Orthophoto, DSM, DTM<br/>Point Cloud, 3D Model"]
+    end
+
+    Browser -->|HTTP/WS| WebApp
+    DjangoViews --> Models
+    RESTAPI --> Models
+    Models --> DB
+    Worker --> Redis
+    WebApp --> Redis
+    ProcessTask -->|PyODM| NodeODM
+    NodeODM -->|all.zip| ProcessTask
+    ProcessTask --> Assets
+    RESTAPI -->|rio-tiler| Assets
+    CeleryBeat --> ProcessTask
+    CeleryBeat --> CleanupTasks
+    PluginSystem --> Signals
+    Models --> Media
+
+    style Browser fill:#e1f5fe,stroke:#0288d1
+    style WebApp fill:#fff3e0,stroke:#f57c00
+    style Worker fill:#f3e5f5,stroke:#7b1fa2
+    style External fill:#e8f5e9,stroke:#388e3c
+    style Storage fill:#fce4ec,stroke:#c62828

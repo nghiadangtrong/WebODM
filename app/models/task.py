@@ -33,7 +33,7 @@ from django.db import connection
 from django.utils import timezone
 from urllib3.exceptions import ReadTimeoutError
 
-from app import pending_actions
+from app import pending_actions, preprocessing
 from django.contrib.gis.db.models.fields import GeometryField
 
 from app.cogeo import assure_cogeo
@@ -269,6 +269,7 @@ class Task(models.Model):
     public_edit = models.BooleanField(default=False, help_text=_("A flag indicating whether this public task can be edited"), verbose_name=_("Public Edit"))
 
     resize_to = models.IntegerField(default=-1, help_text=_("When set to a value different than -1, indicates that the images for this task have been / will be resized to the size specified here before processing."), verbose_name=_("Resize To"))
+    optimize_images = models.BooleanField(default=False, help_text=_("Optimize images before processing to save space and network transfer time"), verbose_name=_("Optimize Images"))
 
     upload_progress = models.FloatField(default=0.0,
                                         help_text=_("Value between 0 and 1 indicating the upload progress of this task's files to the processing node"),
@@ -745,6 +746,12 @@ class Task(models.Model):
                             self.check_if_canceled()
                             Task.objects.filter(pk=self.id).update(upload_progress=float(progress) / 100.0)
                             last_update = time.time()
+
+                    # Optimize images if requested
+                    if getattr(self, 'optimize_images', False):
+                        logger.info("Optimizing images for task {}".format(self))
+                        for image_path in images:
+                            preprocessing.optimize_image(image_path)
 
                     # This takes a while
                     try:

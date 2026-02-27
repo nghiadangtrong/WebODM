@@ -1,0 +1,57 @@
+flowchart TD
+    Start(["User uploads drone images"]) --> CreateTask["POST /api/projects/PK/tasks/<br/>partial=true"]
+    CreateTask --> Upload["POST .../tasks/TID/upload/<br/>Chunked image upload × N"]
+    Upload --> Commit["POST .../tasks/TID/commit/<br/>partial=false"]
+    Commit --> Trigger["process_task.delay(task_id)<br/>→ Celery Queue"]
+
+    Trigger --> AcquireLock{"Acquire Redis<br/>distributed lock?"}
+    AcquireLock -->|No| Wait["Wait / Skip"]
+    AcquireLock -->|Yes| CheckPending{"pending_action?"}
+
+    CheckPending -->|RESIZE| Resize["resize_images()<br/>resize_gcp()"]
+    CheckPending -->|IMPORT| Import["handle_import()<br/>Copy from URL"]
+    CheckPending -->|CANCEL| Cancel["Cancel on NodeODM<br/>status = CANCELED"]
+    CheckPending -->|REMOVE| Remove["Delete task files<br/>Remove from DB"]
+    CheckPending -->|None| CheckNode{"Processing<br/>node assigned?"}
+
+    Resize --> CheckNode
+    Import --> CheckNode
+
+    CheckNode -->|No + auto=true| FindNode["find_best_available_node()<br/>Select least-busy node"]
+    CheckNode -->|Yes| CheckUUID{"Has NodeODM<br/>UUID?"}
+    FindNode --> CheckUUID
+
+    CheckUUID -->|No| UploadToNode["Upload images to NodeODM<br/>via PyODM REST API"]
+    UploadToNode --> SaveUUID["Save UUID<br/>status = RUNNING"]
+
+    CheckUUID -->|Yes| PollStatus["get_task_info(uuid)<br/>Poll NodeODM status"]
+
+    PollStatus --> StatusCheck{"NodeODM<br/>status?"}
+    StatusCheck -->|QUEUED| UpdateQueue["Update queue position<br/>Wait for next poll"]
+    StatusCheck -->|RUNNING| UpdateProgress["Update running_progress<br/>Update console output"]
+    StatusCheck -->|FAILED| TaskFailed["status = FAILED<br/>Emit task_failed signal"]
+    StatusCheck -->|CANCELED| TaskCanceled["status = CANCELED"]
+    StatusCheck -->|COMPLETED| Download["Download all.zip<br/>from NodeODM<br/>(parallel, with retries)"]
+
+    UpdateQueue --> End1(["Return - Celery Beat<br/>re-triggers in ~5s"])
+    UpdateProgress --> End1
+    SaveUUID --> End1
+
+    Download --> Extract["extract_assets_and_complete()"]
+    Extract --> COG["Assure Cloud Optimized<br/>GeoTIFF (COG)"]
+    COG --> Extent["Populate extent geometries<br/>(orthophoto, DSM, DTM)"]
+    Extent --> EPT["Generate Entwine<br/>Point Tiles (EPT)"]
+    EPT --> Finalize["Update available_assets<br/>EPSG, bands, file size"]
+    Finalize --> Complete["status = COMPLETED<br/>Emit task_completed signal"]
+
+    Complete --> ViewResults(["User views results"])
+    ViewResults --> MapTiles["GET .../orthophoto/tiles/z/x/y<br/>Leaflet Map (rio-tiler)"]
+    ViewResults --> View3D["GET .../3d/scene<br/>Potree Point Cloud + GLB"]
+    ViewResults --> DownloadAssets["GET .../download/asset<br/>Orthophoto, DSM, DTM, etc."]
+
+    style Start fill:#c8e6c9,stroke:#2e7d32
+    style Complete fill:#c8e6c9,stroke:#2e7d32
+    style TaskFailed fill:#ffcdd2,stroke:#c62828
+    style TaskCanceled fill:#fff9c4,stroke:#f9a825
+    style ViewResults fill:#bbdefb,stroke:#1565c0
+    style End1 fill:#e0e0e0,stroke:#616161

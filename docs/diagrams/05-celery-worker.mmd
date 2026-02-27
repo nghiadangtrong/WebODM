@@ -1,0 +1,36 @@
+flowchart TB
+    subgraph CeleryBeat["Celery Beat - Periodic Tasks"]
+        direction LR
+        T1["update_nodes_info<br/>every 30s"]
+        T2["process_pending_tasks<br/>every 5s"]
+        T3["cleanup_projects<br/>every 60s"]
+        T4["cleanup_tasks<br/>every 1h"]
+        T5["cleanup_tmp_directory<br/>every 1h"]
+        T6["cleanup_cache_directory<br/>every 6h"]
+        T7["check_quotas<br/>every 1h"]
+    end
+
+    T1 --> NodePoll["Poll all ProcessingNode<br/>Update queue_count, status"]
+    T2 --> ScanTasks{"Scan DB for tasks<br/>needing processing"}
+
+    ScanTasks -->|"auto_node + no node"| AssignNode["Auto-assign<br/>processing node"]
+    ScanTasks -->|"status in QUEUED/RUNNING"| PollNode["Poll NodeODM<br/>for updates"]
+    ScanTasks -->|"has pending_action"| ExecAction["Execute<br/>pending action"]
+
+    AssignNode --> ProcessCall["process_task.delay()"]
+    PollNode --> ProcessCall
+    ExecAction --> ProcessCall
+
+    ProcessCall --> Lock{"Redis Lock<br/>acquired?"}
+    Lock -->|Yes| TaskProcess["Task.process()<br/>State machine"]
+    Lock -->|No| Skip["Skip - Already<br/>being processed"]
+
+    T3 --> DeleteProjects["Delete projects<br/>with deleting=True"]
+    T4 --> DeleteStale["Delete partial tasks<br/>older than 72h"]
+    T5 --> CleanTmp["Delete temp files<br/>older than 24h"]
+    T6 --> CleanCache["Delete cached exports<br/>older than 30 days"]
+    T7 --> QuotaCheck["Check user disk quotas<br/>Delete oldest tasks if exceeded"]
+
+    style CeleryBeat fill:#f3e5f5,stroke:#7b1fa2
+    style TaskProcess fill:#fff3e0,stroke:#f57c00
+    style Skip fill:#e0e0e0,stroke:#9e9e9e

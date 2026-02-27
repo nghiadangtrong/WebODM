@@ -1,0 +1,94 @@
+erDiagram
+    User ||--o{ Project : owns
+    User ||--|| Profile : has
+    Project ||--o{ Task : contains
+    Task }o--o| ProcessingNode : "processed by"
+    Task }o--o| Preset : "uses options from"
+    Plugin ||--o{ PluginDatum : stores
+    Setting ||--|| Theme : references
+
+    User {
+        int id PK
+        string username
+        string email
+    }
+    Profile {
+        int id PK
+        int user_id FK
+        int quota
+        string cluster_id
+    }
+    Project {
+        int id PK
+        int owner_id FK
+        string name
+        string description
+        bool public
+        uuid public_id
+        string tags
+    }
+    Task {
+        uuid id PK
+        int project_id FK
+        int processing_node_id FK
+        int status
+        int pending_action
+        string options
+        float running_progress
+        float upload_progress
+        int images_count
+        string name
+        uuid uuid
+        int size
+        bool public
+        bool auto_processing_node
+        geometry orthophoto_extent
+        geometry dsm_extent
+        geometry dtm_extent
+        string available_assets
+        int epsg
+    }
+    ProcessingNode {
+        int id PK
+        string hostname
+        int port
+        string token
+        string api_version
+        int queue_count
+        string engine
+        string engine_version
+        int max_images
+        string label
+    }
+    Preset {
+        int id PK
+        int owner_id FK
+        string name
+        string options
+        bool system
+    }
+    Plugin {
+        int id PK
+        string name
+        bool enabled
+    }
+    PluginDatum {
+        int id PK
+        int plugin_id FK
+        int user_id FK
+        string key
+        string value
+    }
+    Setting {
+        int id PK
+        string app_name
+        string app_logo
+        int theme_id FK
+    }
+    Theme {
+        int id PK
+        string name
+        string primary_color
+        string secondary_color
+        string tertiary_color
+    }
